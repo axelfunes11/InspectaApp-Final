@@ -1,0 +1,21 @@
+import express, { Request, Response, NextFunction } from "express";
+import cors from "cors";
+import helmet from "helmet";
+import AuthRoutes from "./interfaces/routes/AuthRoutes";
+import InspectionRoutes from "./interfaces/routes/InspectionRoutes";
+import { ApiError } from "./domain/services/InspectionService";
+import { createResponse } from "./interfaces/responses/StandardResponse";
+const app = express();
+app.use(helmet());
+app.use(cors());
+app.use(express.json({ limit: "10mb" }));
+app.get("/health", (_req,res) => { res.json(createResponse(200,"OK",{ status: "ok" })); });
+app.use("/api/v1/auth", AuthRoutes);
+app.use("/api/v1", InspectionRoutes);
+app.use((_req,res) => { res.status(404).json(createResponse(404,"Not Found",{ detail: "Ruta no encontrada" })); });
+app.use((error: any,_req: Request,res: Response,_next: NextFunction) => {
+    const status = error instanceof ApiError ? error.status : error.type === "entity.too.large" ? 413 : error.type === "entity.parse.failed" ? 422 : 500;
+    if (status === 500) console.error(error);
+    res.status(status).json(createResponse(status, status === 500 ? "Internal Server Error" : "Error", { detail: status === 500 && !(error instanceof ApiError) ? "Error interno del servidor" : error.message }));
+});
+export default app;
